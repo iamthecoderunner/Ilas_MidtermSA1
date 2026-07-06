@@ -1,0 +1,277 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <title>Water Billing Statement</title>
+
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+
+    body {
+      margin: 0;
+      font-family: Arial, sans-serif;
+      background: #eef1ec;
+      color: #2d3329;
+      padding: 30px;
+    }
+
+    .container {
+      max-width: 620px;
+      margin: auto;
+      background: #fffdf7;
+      padding: 26px;
+      border-radius: 16px;
+      box-shadow: 0 10px 25px rgba(70, 74, 60, 0.12);
+    }
+
+    h1 {
+      text-align: center;
+      color: #4f6544;
+      margin-bottom: 24px;
+      font-size: 28px;
+    }
+
+    label {
+      display: block;
+      margin-top: 15px;
+      font-weight: bold;
+      color: #3e4738;
+    }
+
+    input,
+    select {
+      width: 100%;
+      padding: 12px;
+      margin-top: 7px;
+      border: 1px solid #bfc8b5;
+      border-radius: 9px;
+      font-size: 15px;
+      background: #fffefb;
+      color: #2d3329;
+    }
+
+    button {
+      width: 100%;
+      margin-top: 22px;
+      padding: 13px;
+      border: none;
+      border-radius: 9px;
+      background: #6c7d5a;
+      color: white;
+      font-size: 16px;
+      font-weight: bold;
+      cursor: pointer;
+    }
+
+    button:hover {
+      background: #596a49;
+    }
+
+    .counter {
+      margin-top: 18px;
+      font-weight: bold;
+      color: #4f6544;
+    }
+
+    .message {
+      margin-top: 15px;
+      padding: 12px;
+      border-radius: 9px;
+      display: none;
+      font-weight: bold;
+    }
+
+    .error {
+      background: #ead1c6;
+      color: #663b2f;
+    }
+
+    .success {
+      background: #dce8d2;
+      color: #3d5633;
+    }
+
+    .statement {
+      margin-top: 18px;
+      background: #edf2e7;
+      padding: 18px;
+      border-radius: 11px;
+      white-space: pre-wrap;
+      line-height: 1.5;
+      font-family: "Courier New", monospace;
+      display: none;
+      color: #2e352b;
+    }
+
+    @media (max-width: 600px) {
+      body {
+        padding: 18px;
+      }
+
+      .container {
+        padding: 20px;
+      }
+
+      h1 {
+        font-size: 24px;
+      }
+    }
+  </style>
+</head>
+
+<body>
+
+  <div class="container">
+    <h1>Water Billing Statement</h1>
+
+    <form id="billingForm">
+      <label for="customerName">Customer Name</label>
+      <input type="text" id="customerName" placeholder="Enter customer name">
+
+      <label for="consumption">Water Consumption (Cubic Meter)</label>
+      <input type="number" id="consumption" placeholder="Enter cubic meter consumed" min="1">
+
+      <label for="customerType">Customer Type</label>
+      <select id="customerType">
+        <option value="Regular">Regular</option>
+        <option value="Senior Citizen">Senior Citizen</option>
+        <option value="Solo Parent">Solo Parent</option>
+      </select>
+
+      <button type="submit">Generate Bill</button>
+    </form>
+
+    <div class="counter">
+      Transactions Processed: <span id="transactionCount">0</span>
+    </div>
+
+    <div id="messageBox" class="message"></div>
+
+    <div id="statementBox" class="statement"></div>
+  </div>
+
+</body>
+</html>
+
+<script>
+  const scriptURL = "https://script.google.com/macros/s/AKfycbz0iy8CHFMwek-ZuZFbFidsRurfHsviEpXNRUQXgy5xhfS59uryOV7v-5P21aMU2W5l9Q/exec";
+
+  let transactionCount = 0;
+
+  document.getElementById("billingForm").addEventListener("submit", function(event) {
+    event.preventDefault();
+    generateBill();
+  });
+
+  function generateBill() {
+    let customerName = document.getElementById("customerName").value.trim();
+    let consumption = Number(document.getElementById("consumption").value);
+    let customerType = document.getElementById("customerType").value;
+
+    let messageBox = document.getElementById("messageBox");
+    let statementBox = document.getElementById("statementBox");
+
+    if (customerName === "" || consumption <= 0) {
+      messageBox.style.display = "block";
+      messageBox.className = "message error";
+      messageBox.textContent = "Please fill out all fields correctly.";
+      statementBox.style.display = "none";
+      return;
+    }
+
+    let rate = getRate(consumption);
+    let amount = consumption * rate;
+    let discountRate = getDiscountRate(customerType);
+    let discount = amount * discountRate;
+    let totalBill = amount - discount;
+
+    transactionCount++;
+    document.getElementById("transactionCount").textContent = transactionCount;
+
+    let statementLines = [
+      "==============================",
+      " WATER BILLING",
+      "==============================",
+      "",
+      "Customer Name : " + customerName,
+      "Customer Type : " + customerType,
+      "Water Usage : " + consumption + " cu.m",
+      "Rate : ₱" + rate.toFixed(2) + " / cu.m",
+      "",
+      "Amount : ₱" + amount.toFixed(2),
+      "Discount : ₱" + discount.toFixed(2),
+      "------------------------------",
+      "TOTAL BILL : ₱" + totalBill.toFixed(2),
+      "=============================="
+    ];
+
+    let finalStatement = "";
+
+    for (let i = 0; i < statementLines.length; i++) {
+      finalStatement += statementLines[i] + "\n";
+    }
+
+    statementBox.style.display = "block";
+    statementBox.textContent = finalStatement;
+
+    messageBox.style.display = "block";
+    messageBox.className = "message success";
+    messageBox.textContent = "Billing statement generated and submitted to Google Sheets.";
+
+    saveToGoogleSheet(customerName, consumption, customerType, rate, amount, discount, totalBill);
+    document.getElementById("billingForm").reset();
+  }
+
+  function getRate(consumption) {
+    let rate = 0;
+
+    if (consumption >= 1 && consumption <= 20) {
+      rate = 25;
+    } else if (consumption >= 21 && consumption <= 40) {
+      rate = 35;
+    } else if (consumption >= 41 && consumption <= 60) {
+      rate = 45;
+    } else {
+      rate = 60;
+    }
+
+    return rate;
+  }
+
+  function getDiscountRate(customerType) {
+    let discountRate = 0;
+
+    switch (customerType) {
+      case "Senior Citizen":
+        discountRate = 0.25;
+        break;
+      case "Solo Parent":
+        discountRate = 0.15;
+        break;
+      default:
+        discountRate = 0;
+    }
+
+    return discountRate;
+  }
+
+  function saveToGoogleSheet(customerName, consumption, customerType, rate, amount, discount, totalBill) {
+    let formData = new FormData();
+
+    formData.append("customerName", customerName);
+    formData.append("consumption", consumption);
+    formData.append("customerType", customerType);
+    formData.append("rate", rate.toFixed(2));
+    formData.append("amount", amount.toFixed(2));
+    formData.append("discount", discount.toFixed(2));
+    formData.append("totalBill", totalBill.toFixed(2));
+    formData.append("transactionNumber", transactionCount);
+
+    fetch(scriptURL, {
+      method: "POST",
+      body: formData,
+      mode: "no-cors"
+    });
+  }
+</script>
